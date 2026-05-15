@@ -1,0 +1,107 @@
+services:
+  backend:
+    build:
+      context: ./backend
+    container_name: vms-backend
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+    environment:
+      ENVIRONMENT: development
+      DATABASE_URL: postgresql+psycopg2://postgres:postgres@postgres:5432/vms
+      REDIS_URL: redis://redis:6379/0
+      CELERY_BROKER_URL: redis://redis:6379/1
+      CELERY_RESULT_BACKEND: redis://redis:6379/2
+      OSRM_BASE_URL: http://osrm:5000
+      CORS_ORIGINS: http://localhost:5173,http://localhost:3000,http://localhost
+    ports:
+      - "8000:8000"
+    depends_on:
+      - postgres
+      - redis
+
+  celery-worker:
+    build:
+      context: ./backend
+    container_name: vms-celery-worker
+    command: celery -A app.core.celery_app.celery_app worker --loglevel=info
+    environment:
+      ENVIRONMENT: development
+      DATABASE_URL: postgresql+psycopg2://postgres:postgres@postgres:5432/vms
+      REDIS_URL: redis://redis:6379/0
+      CELERY_BROKER_URL: redis://redis:6379/1
+      CELERY_RESULT_BACKEND: redis://redis:6379/2
+    depends_on:
+      - postgres
+      - redis
+
+  celery-beat:
+    build:
+      context: ./backend
+    container_name: vms-celery-beat
+    command: celery -A app.core.celery_app.celery_app beat --loglevel=info
+    environment:
+      ENVIRONMENT: development
+      DATABASE_URL: postgresql+psycopg2://postgres:postgres@postgres:5432/vms
+      REDIS_URL: redis://redis:6379/0
+      CELERY_BROKER_URL: redis://redis:6379/1
+      CELERY_RESULT_BACKEND: redis://redis:6379/2
+    depends_on:
+      - postgres
+      - redis
+
+  nginx:
+    image: nginx:1.27-alpine
+    container_name: vms-nginx
+    profiles: ["production"]
+    ports:
+      - "80:80"
+    volumes:
+      - ./infra/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./web/dist:/usr/share/nginx/html:ro
+    depends_on:
+      - backend
+
+  postgres:
+    image: postgis/postgis:16-3.4
+    container_name: vms-postgres
+    environment:
+      POSTGRES_DB: vms
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./infra/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql
+
+  redis:
+    image: redis:7-alpine
+    container_name: vms-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+
+  osrm:
+    image: osrm/osrm-backend:latest
+    container_name: vms-osrm
+    profiles: ["optional"]
+    ports:
+      - "5000:5000"
+    command: osrm-routed --algorithm ch /data/region.osrm
+    volumes:
+      - ./infra/osrm:/data
+
+  osrm-prep:
+    image: osrm/osrm-backend:latest
+    container_name: vms-osrm-prep
+    profiles: ["optional"]
+    command: >
+      sh -c "test -f /data/region.osm.pbf &&
+      osrm-extract -p /opt/car.lua /data/region.osm.pbf &&
+      osrm-contract /data/region.osrm"
+    volumes:
+      - ./infra/osrm:/data
+
+volumes:
+  postgres_data:
+  redis_data:

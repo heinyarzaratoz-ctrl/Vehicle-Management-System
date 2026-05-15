@@ -1,0 +1,47 @@
+# Local configuration and secrets
+.env
+.env.*
+*.local
+!.env.example
+!*.env.example
+backend/.env
+backend/.env.*
+!backend/.env.example
+!backend/.env.production.example
+web/.env
+web/.env.*
+!web/.env.production.example
+backend/firebase-service-account.json
+firebase-service-account*.json
+service-account*.json
+mobile/android/app/google-services.json
+*.pem
+*.key
+
+# Python
+__pycache__/
+**/__pycache__/
+*.py[cod]
+.pytest_cache/
+venv/
+.venv/
+backend/venv/
+backend/uploads/
+infra/osrm/*
+!infra/osrm/.gitkeep
+!infra/osrm/README.md
+
+# Node / web
+node_modules/
+web/node_modules/
+web/dist/
+
+# Flutter / Dart
+mobile/.dart_tool/
+mobile/build/
+
+# IDE / OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
